@@ -29,7 +29,9 @@ textarea{min-height:140px}
 .pro{height:8px;border-radius:4px;background:#E5E7EB;margin:6px 0 14px}.pro i{display:block;height:100%;border-radius:4px;background:var(--r)}
 .big{font-size:34px;font-weight:800;color:var(--r)}
 .stk{position:sticky;top:0;z-index:5;background:var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.12)}.stk .bar{position:static}
-.top{padding:10px 16px}.top input{display:block}.hp{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.top{padding:10px 16px}.top input{display:block}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;-webkit-overflow-scrolling:touch}.th{position:relative;flex:none}.th img{height:104px;border-radius:6px;border:2px solid var(--o);display:block}.th span{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;border-radius:4px;padding:0 5px}
+.sb{position:relative}.sb input{padding-right:48px}.clr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:rgba(128,128,128,.28);color:var(--tx);font-size:22px;line-height:32px;padding:0;text-align:center}.hp{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid rgba(128,128,128,.3);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.08)}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border:0;background:none;color:var(--tx);font:inherit;font-size:15px;font-weight:700}
 .nav svg{width:34px;height:34px;stroke:var(--o);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -62,7 +64,7 @@ h3 small{font-size:14px;color:var(--mu);font-weight:400}
 </style></head><body>
 <div id="app"></div><div id="dr"><div id="drc"></div></div><div id=mig class=mig onclick="this.style.display='none'"></div>
 <script>
-const P='prepo:',DB='prepo_kv',VER='0.1.22';
+const P='prepo:',DB='prepo_kv',VER='0.1.24';
 const WK=()=>localStorage.getItem(P+'workerUrl')||'';
 /* 存储层：只读写自己的 prepo_kv；以后要加 Firebase 同步，只需替换这两个函数 */
 const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
@@ -98,7 +100,7 @@ const rowOf=r=>`<button class=row style="border-left-color:${catColor(r.category
 const filt=()=>{
  const L=S.recipes.filter(r=>(!F.cat||r.category===F.cat)&&(!F.made||(F.made==='1')===!!r.made)&&(!F.q||norm(r.name+(r.ingredients||[]).map(i=>i.name)).includes(norm(F.q))));
  const SO={new:(a,b)=>(b.created||0)-(a.created||0),old:(a,b)=>(a.created||0)-(b.created||0),name:(a,b)=>String(a.name).localeCompare(String(b.name),'zh')};L.sort(SO[F.sort]||SO.new);return L};
-const NAV=`<div class=nav><button onclick="CMP=[];CQ='';go('cmp')"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>对比</button><button onclick="go('ask')"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>找食谱</button><button onclick="FILES=[];go('add')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>加食谱</button></div>`;
+const NAV=`<div class=nav><button onclick="CMP=[];CQ='';go('cmp')"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>对比</button><button onclick="go('ask')"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>找食谱</button><button onclick="FILES=[];NREC=1;go('add')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>加食谱</button></div>`;
 /* 食谱对比（v0.1.15）：CMP=已选食谱 id，CQ=搜索词，CR=最近一次对比报告；S.cmpHide=设置里隐藏的报告项 */
 let CMP=[],CQ='',CR=null;
 const CMPK=[['sum','总结'],['var','材料品种'],['in','材料比例'],['x','统一基准粉量对比'],['oth','其它参考比例']];
@@ -275,10 +277,14 @@ const VIEWS={
 home(){
  const L=filt();
  V.swipe=(d,x)=>{if(d==='R'&&x<60)openDr()};
- return '<div class=stk>'+hdr('有谱 Prepo<small class=ver>v'+VER+'</small>','☰','<button onclick="go(\'set\')">⚙</button>').replace('back()','openDr()')+`<div class=top><input placeholder="搜索名称或材料" value="${esc(F.q)}" onchange="F.q=this.value;draw()"></div></div><div class="pg hp">${L.map(rowOf).join('')||`<p class=m>${S.recipes.length?'没有符合条件的食谱。':'还没有食谱，点下面的“加食谱”添加一个吧。'}</p>`}</div>${NAV}`},
+ return '<div class=stk>'+hdr('有谱 Prepo<small class=ver>v'+VER+'</small>','☰','<button onclick="go(\'set\')">⚙</button>').replace('back()','openDr()')+`<div class=top><div class=sb><input placeholder="搜索名称或材料" value="${esc(F.q)}" oninput="sbx(this)" onchange="F.q=this.value;draw()"><button type=button class=clr style="display:${F.q?'block':'none'}" ontouchstart="clrQ(event)" onmousedown="clrQ(event)" aria-label="清除搜索">×</button></div></div></div><div class="pg hp">${L.map(rowOf).join('')||`<p class=m>${S.recipes.length?'没有符合条件的食谱。':'还没有食谱，点下面的“加食谱”添加一个吧。'}</p>`}</div>${NAV}`},
+split(){
+ const P=SPL;if(!P)return hdr('确认分组')+'<div class=pg>没有数据</div>';
+ const N=P.files.length,ends=P.starts.map((s,k)=>k+1<P.starts.length?P.starts[k+1]-1:N);
+ return hdr('确认分组')+`<div class=pg><p class=m>AI 按你填的 ${P.n} 个食谱，把 ${N} 张截图（按你选择的顺序）分成了下面几组。对着缩略图核对一下：不对就改“从第几张开始”，对了点最下面的按钮开始提取。</p>${P.starts.map((s,k)=>`<h3>食谱 ${k+1}${P.titles[k]?`<small>（AI 猜：${esc(P.titles[k])}）</small>`:''}${k<P.next?' ✓':''}</h3><div class=cnt><span>从第</span>${k===0?'<b>1</b>':`<input type=number min=2 max=${N} value="${s}" onchange="setStart(${k},this.value)" ${k<P.next?'disabled':''}>`}<span>张开始，共 ${ends[k]-s+1} 张</span></div><div class=strip>${P.thumbs.slice(s-1,ends[k]).map((t,i)=>`<div class=th><img src="data:image/jpeg;base64,${t}"><span>${s+i}</span></div>`).join('')}</div>`).join('')}<button class=btn id=go onclick="runSplit()">${P.next?'继续提取（从食谱 '+(P.next+1)+' 开始）':'开始提取（'+P.n+' 个食谱）'}</button><p id=st class=m></p></div>`},
 add(id){
  const r=id?S.recipes.find(x=>x.id===id):null;
- return hdr(r?'继续添加截图':'添加食谱')+`<div class=pg>${r?`<p class=m>给「${esc(r.name)}」补充内容：选择接下来的截图（最多 50 张，每 10 张一批），AI 会把新内容合并进这个食谱，自动去重并接在正确位置。</p>`:`<p class=m>选择食谱截图（最多 50 张）。10 张以内：AI 自己判断是一个还是多个食谱；超过 10 张：按同一个食谱处理，每 10 张一批依次提取并合并。AI 会提取名称、作者、来源、材料、步骤、注意事项和评分，自动分类并查重。</p>`}<input type=file accept="image/*" multiple onchange="FILES=[...this.files].slice(0,50);$('#fc').textContent=fcText()"><p id=fc class=m>${fcText()}</p><button class=btn id=go onclick="extract('${id||''}')">开始提取并保存</button><p class=m>截图只用来提取，用完不会保存，只保存提取出的文字。</p><p id=st class=m></p></div>`},
+ return hdr(r?'继续添加截图':'添加食谱')+`<div class=pg>${r?`<p class=m>给「${esc(r.name)}」补充内容：选择接下来的截图（最多 50 张，每 10 张一批），AI 会把新内容合并进这个食谱，自动去重并接在正确位置。</p>`:`<p class=m>选择食谱截图（最多 50 张）。10 张以内：AI 自己判断是一个还是多个食谱；超过 10 张：请填写这些截图一共是几个食谱（默认 1 个：按同一个食谱，每 10 张一批依次提取并合并）。填 2 个以上时，截图要按食谱的顺序选（同一个食谱的放在一起），AI 会先按顺序分好组，给你核对缩略图后再逐个提取。AI 会提取名称、作者、来源、材料、步骤、注意事项和评分，自动分类并查重。</p>`}<input type=file accept="image/*" multiple onchange="FILES=[...this.files].slice(0,50);$('#fc').textContent=fcText();nrShow()"><p id=fc class=m>${fcText()}</p>${r?'':`<div id=nr class=cnt style="display:${FILES.length>10?'flex':'none'}"><span>这些截图一共是</span><input type=number min=1 max=20 value="${NREC}" oninput="NREC=Math.max(1,parseInt(this.value)||1)"><span>个食谱</span></div>`}<button class=btn id=go onclick="extract('${id||''}')">开始提取并保存</button><p class=m>截图只用来提取，用完不会保存，只保存提取出的文字。</p><p id=st class=m></p></div>`},
 result(a){
  const n=a.added.map(id=>S.recipes.find(r=>r.id===id)).filter(Boolean),P=DUPX.filter(e=>!e.done);
  return hdr('提取结果')+`<div class=pg><h2>新增 ${n.length} 个</h2>${n.map(rowOf).join('')||'<p class=m>无</p>'}<h2>判为重复 ${P.length} 个，未添加</h2>${P.length?'<p class=m>判断依据是名称和材料（含用量）的重合度，不是 AI 判断的。如果其实不是同一个食谱，点“不是重复，仍然添加”。重复的会记一次“重复收藏”，建议时优先考虑。</p>':''}${P.map(e=>{const d=S.recipes.find(r=>r.id===e.d);return d?`<p class=m>新提取的「${esc(e.x.name)}」（${(e.x.ingredients||[]).length} 种材料）和下面这条已有食谱${e.nm?'同名':'相近'}，材料重合 ${Math.round(e.j*100)}%：</p>${rowOf(d)}<button class="btn g" onclick="addDup(${DUPX.indexOf(e)})">不是重复，仍然添加</button>${e.multi?'<p class=m>这次选了超过 10 张截图，只处理了第 1 批；添加后请到详情页用“继续添加截图”补上剩下的。</p>':''}`:''}).join('')}${S.lastAI&&Date.now()-S.lastAI.at<600000&&/extract|merge/.test(S.lastAI.path)?`<p class=m>AI 用时：${esc(tline(S.lastAI))}</p>`:''}<button class=btn onclick="stack=[];cur={v:'home'};draw()">回到食谱库</button></div>`},
@@ -308,7 +314,7 @@ edit(id){
  <button class=btn onclick="saveEdit('${id}')">保存修改</button><p id=st class=m></p></div>`},
 cmp(){
  const L=S.recipes.filter(r=>!CQ||norm(r.name+(r.ingredients||[]).map(i=>i.name||i).join('')).includes(norm(CQ))).sort((a,b)=>(b.created||0)-(a.created||0));
- return '<div class=stk>'+hdr('食谱对比')+`<div class=top><input placeholder="搜索名称或材料" value="${esc(CQ)}" onchange="CQ=this.value;draw()"></div></div><div class="pg cp">${L.map(r=>{const on=CMP.includes(r.id);return `<button class="row${on?' sel':''}" style="border-left-color:${catColor(r.category)}" onclick="cmpTog('${r.id}')">${on?'☑':'☐'} ${esc(r.name)}<small>${esc(r.category||'未分类')} · ${(r.ingredients||[]).length} 种材料</small></button>`}).join('')||'<p class=m>没有符合条件的食谱。</p>'}</div><div class=cbar><p id=st class=m>${CMP.length<2?'请选 2 到 3 个食谱':''}</p><button class=btn id=go onclick="compare()" ${CMP.length<2?'disabled':''}>开始对比（${CMP.length}/3）</button></div>`},
+ return '<div class=stk>'+hdr('食谱对比')+`<div class=top><div class=sb><input placeholder="搜索名称或材料" value="${esc(CQ)}" oninput="sbx(this)" onchange="CQ=this.value;draw()"><button type=button class=clr style="display:${CQ?'block':'none'}" ontouchstart="clrC(event)" onmousedown="clrC(event)" aria-label="清除搜索">×</button></div></div></div><div class="pg cp">${L.map(r=>{const on=CMP.includes(r.id);return `<button class="row${on?' sel':''}" style="border-left-color:${catColor(r.category)}" onclick="cmpTog('${r.id}')">${on?'☑':'☐'} ${esc(r.name)}<small>${esc(r.category||'未分类')} · ${(r.ingredients||[]).length} 种材料</small></button>`}).join('')||'<p class=m>没有符合条件的食谱。</p>'}</div><div class=cbar><p id=st class=m>${CMP.length<2?'请选 2 到 3 个食谱':''}</p><button class=btn id=go onclick="compare()" ${CMP.length<2?'disabled':''}>开始对比（${CMP.length}/3）</button></div>`},
 rep(){
  if(!CR)return hdr('对比报告')+'<div class=pg>没有报告</div>';
  return hdr('对比报告')+`<div class=pg>${repHtml(CR.d,CR.names)}</div>`},
@@ -328,7 +334,7 @@ scale(id){
 set(){
  return hdr('设置')+`<div class=pg><h2>AI 服务地址</h2><input id=wu value="${esc(WK())}" placeholder="https://prepo-ai.你的名字.workers.dev"><button class=btn onclick="localStorage.setItem(P+'workerUrl',$('#wu').value.trim());back();migrate()">保存</button><h2>最近一次 AI 调用</h2><p class=m>${S.lastAI?`${PN[S.lastAI.path]||S.lastAI.path} · ${new Date(S.lastAI.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}<br>${esc(tline(S.lastAI))}`:'还没有记录（做一次提取就有了）'}</p><h2>对比报告显示项</h2>${CMPK.map(([k,t])=>`<button class=row onclick="cmpHide('${k}')">${(S.cmpHide||[]).includes(k)?'☐':'☑'} ${t}</button>`).join('')}<p class=m>取消勾选的项，在对比报告里不显示。</p><h2>备份</h2><button class="btn g" onclick="exp()">导出备份</button><input type=file accept=".json" onchange="imp(this.files[0])"><p class=m>导入只会覆盖有谱自己的数据。共 ${S.recipes.length} 个食谱。版本 ${VER}</p></div>`}
 };
-function openDr(){const ck=x=>x?'✓ ':'',c=(k,n)=>`<button class=row style="border-left-color:${k?catColor(k):'var(--y)'}" data-c="${esc(k)}" onclick="F.cat=this.dataset.c;F.made='';draw()">${ck(F.cat===k&&!F.made)}${esc(k||'全部')} <small>${n}</small></button>`,
+function openDr(){const ck=x=>x?'✓ ':'',c=(k,n)=>`<button class=row style="border-left-color:${k?catColor(k):'var(--y)'}" data-c="${esc(k)}" onclick="F.cat=this.dataset.c;F.made='';if(!F.cat)F.q='';draw()">${ck(F.cat===k&&!F.made)}${esc(k||'全部')} <small>${n}</small></button>`,
  s=(k,t)=>`<button class=row onclick="F.sort='${k}';draw()">${ck(F.sort===k)}${t}</button>`;
  const L=filt(),ft=[F.cat||'全部',F.made&&(F.made==='1'?'已做过':'未做过'),F.q&&'搜索“'+F.q+'”'].filter(Boolean);
  $('#drc').innerHTML=`<p class=cur><b>当前：${esc(ft.join(' · '))}</b><br><span>${SORTN[F.sort]||SORTN.new} · 共 ${L.length} 个</span></p><h2>分类</h2>`+c('',S.recipes.length)+S.cats.map(k=>c(k,S.recipes.filter(r=>r.category===k).length)).join('')+`<h2>状态</h2><button class=row onclick="F.cat='';F.made='1';draw()">${ck(F.made==='1')}已做过</button><button class=row onclick="F.cat='';F.made='0';draw()">${ck(F.made==='0')}未做过</button><h2>排序</h2>`+s('new','抓取时间 · 新到旧')+s('old','抓取时间 · 旧到新')+s('name','名称');$('#dr').classList.add('on')}
@@ -363,7 +369,7 @@ async function api(path,b){const u=WK();if(!u)throw new Error('请先在设置�
  catch(e){throw new Error(e.name==='AbortError'?'等待超过 130 秒，已中止，请稍后重试':'连不上 AI 服务（检查设置里的 Worker 地址，以及 Worker 的 ALLOW_ORIGIN）')}finally{clearTimeout(tm)}
  if(j&&j._t)noteAI(path,j._t);
  if(!r.ok)throw new Error(j.error||('服务返回错误 '+r.status));return j}
-const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8).split(',')[1])};i.onerror=()=>ok(null);i.src=URL.createObjectURL(f)});
+const shrink=(f,mx=1400,q=.8)=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q).split(',')[1])};i.onerror=()=>ok(null);i.src=URL.createObjectURL(f)});
 /* 查重（v0.1.22）：只看标题不够——同名但材料不一样的不算重复。名称相同需要材料名重合 ≥70%，名称包含需要 >50%，名称不同需要 >85%；
    且共有材料里能比较的用量（单位相同的）大部分要接近（±20%）；有一边没有材料时只看名称 */
 function amtSim(A,B){const mp=new Map();B.forEach(i=>{const p=parseAmt(i.amount);if(p)mp.set(norm(i.name||i),p)});let t=0,c=0;
@@ -374,6 +380,10 @@ function dupInfo(r){const n=norm(r.name),a=new Set((r.ingredients||[]).map(i=>no
   if(a.size&&b.size?(((nm&&j>=.7)||(inc&&j>.5)||j>.85)&&close):nm)return{x,j,nm}}}
 const findDup=r=>(dupInfo(r)||{}).x;
 let DUPX=[];
+/* 搜索框右边的 × ：用 touchstart/mousedown 直接处理，免得输入框失焦触发 onchange 重画页面后，点击落空 */
+function sbx(i){const b=i.nextElementSibling;if(b)b.style.display=i.value?'block':'none'}
+function clrQ(e){e.preventDefault();F.q='';draw()}
+function clrC(e){e.preventDefault();CQ='';draw()}
 function addDup(k){const e=DUPX[k];if(!e||e.done)return;const d=S.recipes.find(r=>r.id===e.d);if(d&&(d.saves||1)>1)d.saves--;
  const x=e.x;x.id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);x.saves=1;x.made='';x.created=Date.now();x.cv=2;x.category=fixCat(x.category)||'未分类';
  if(!S.cats.includes(x.category))S.cats.push(x.category);S.recipes.push(x);e.done=true;if(cur.a&&cur.a.added)cur.a.added.push(x.id);save();draw(scrollY)}
@@ -381,7 +391,7 @@ const wait=m=>{const t0=Date.now(),f=()=>{const e=$('#st');if(e)e.textContent=m+
 const busy=(on,m)=>{$('#go').disabled=on;$('#st').textContent=m||''};
 const fcText=()=>FILES.length?`已选 ${FILES.length} 张，共 ${Math.ceil(FILES.length/10)} 批`:'还没有选择截图';
 const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-const pack=async f=>{const a=await Promise.all(f.map(shrink));if(a.some(x=>!x))throw new Error('有图片无法读取（格式不支持？），请换成 PNG 或 JPG');return a};
+const pack=async f=>{const a=await Promise.all(f.map(x=>shrink(x)));if(a.some(x=>!x))throw new Error('有图片无法读取（格式不支持？），请换成 PNG 或 JPG');return a};
 const slim=r=>({name:r.name,author:r.author,source:r.source,rating:r.rating,ingredients:r.ingredients,steps:r.steps,notes:r.notes});
 const aiRec=r=>({...slim(r),ingredients:(r.ingredients||[]).map(i=>({name:i.name||i,amount:i.amount||'',...(i.grp?{group:gname(i.grp)}:{})}))});
 async function mergeInto(r,imgs){
@@ -392,8 +402,48 @@ async function mergeInto(r,imgs){
  Object.assign(r,{name:n.name||r.name,author:r.author||n.author||'',source:r.source||n.source||'',rating:r.rating||n.rating||'',ingredients:normIng(n.ingredients,r.ingredients),steps:n.steps||[],notes:txt(n.notes)||txt(r.notes)});
  await save()}
 function undoMerge(id){const r=S.recipes.find(x=>x.id===id);if(!r||!r.bak)return;Object.assign(r,r.bak);delete r.bak;save();draw(scrollY)}
+/* 一次添加多个食谱（v0.1.24）：超过 10 张时可填“一共几个食谱”（NREC）；AI 先看缩略图按顺序分组（/split），给你核对后逐个提取，每个食谱超过 10 张时仍分批合并 */
+let NREC=1,SPL=null;
+function nrShow(){const e=$('#nr');if(e)e.style.display=FILES.length>10?'flex':'none'}
+async function startSplit(){
+ const n=NREC;let stop=()=>{};
+ try{busy(true,'正在生成缩略图…');
+  const th=await Promise.all(FILES.map(f=>shrink(f,800,.6)));if(th.some(x=>!x))throw new Error('有图片无法读取（格式不支持？），请换成 PNG 或 JPG');
+  stop=wait(`AI 正在把 ${FILES.length} 张截图分成 ${n} 个食谱`);
+  const j=await api('/split',{images:th,n}),st=Array.isArray(j.starts)?j.starts.map(Number):[];
+  if(st.length!==n||st[0]!==1||st.some((s,i)=>!(s>=1&&s<=FILES.length)||(i&&s<=st[i-1])))throw new Error('AI 的分组结果不对，请重试');
+  SPL={n,files:[...FILES],thumbs:th,starts:st,titles:(j.titles||[]).map(String),next:0,part:{},added:[],dups:[],running:false};DUPX=[];
+  stop();busy(false,'');go('split')
+ }catch(e){stop();busy(false,'分组失败：'+e.message+'（可以重试，或把数量改成 1，按同一个食谱处理）')}}
+function setStart(k,v){const P=SPL,n=parseInt(v),N=P.files.length,lo=P.starts[k-1]+1,hi=k+1<P.starts.length?P.starts[k+1]-1:N;
+ draw(scrollY);if(!(n>=lo&&n<=hi)){const e=$('#st');if(e)e.textContent=`食谱 ${k+1} 的起点要在第 ${lo} 到第 ${hi} 张之间`;return}
+ P.starts[k]=n;draw(scrollY)}
+async function runSplit(){
+ const P=SPL;if(!P||P.running)return;P.running=true;
+ const N=P.files.length,ends=P.starts.map((s,k)=>k+1<P.starts.length?P.starts[k+1]-1:N);let stop=()=>{},k=P.next,i=0,tot=1;
+ try{
+  for(;k<P.n;k++){
+   const bs=chunk(P.files.slice(P.starts[k]-1,ends[k]),10);tot=bs.length;
+   const pt=P.part[k]||(P.part[k]={rid:null,i:0});let r=pt.rid?S.recipes.find(x=>x.id===pt.rid):null;
+   for(i=pt.i;i<tot;i++){
+    const tag=`食谱 ${k+1}/${P.n} · ${tot>1?`第 ${i+1}/${tot} 批 · `:''}`;
+    busy(true,tag+'正在压缩图片…');const imgs=await pack(bs[i]);
+    stop=wait(tag+'已上传 '+imgs.length+' 张，AI 正在'+(r?'合并':'识别'));
+    if(r)await mergeInto(r,imgs);
+    else{
+     const j=await api('/extract',{images:imgs,...catCtx(),single:true}),x=(j.recipes||[]).find(y=>y&&y.name);
+     if(!x)throw new Error('AI 没有识别出食谱');
+     x.ingredients=normIng(x.ingredients);const di=dupInfo(x),d=di&&di.x;
+     if(d){d.saves=(d.saves||1)+1;P.dups.push(d.id);DUPX.push({x,d:d.id,j:di.j,nm:di.nm,multi:tot>1});stop();pt.i=tot;break}
+     x.id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);x.saves=1;x.made='';x.created=Date.now();x.cv=2;x.category=fixCat(x.category)||'未分类';
+     if(!S.cats.includes(x.category))S.cats.push(x.category);S.recipes.push(x);P.added.push(x.id);r=x;pt.rid=x.id;await save()}
+    stop();pt.i=i+1}
+   P.next=k+1}
+  FILES=[];NREC=1;const a={added:P.added,dups:P.dups};SPL=null;F.q='';F.cat='';F.made='';stack=[{v:'home',y:0}];cur={v:'result',a};draw()
+ }catch(e){stop();P.running=false;busy(false,`失败：食谱 ${k+1}/${P.n}${tot>1?` 第 ${i+1}/${tot} 批`:''}：${e.message}（已完成的会保留，再点上面的按钮可以从这里继续）`)}}
 async function extract(id){
  if(!FILES.length)return busy(false,'请先选择截图');
+ if(!id&&FILES.length>10&&NREC>1&&NREC<=FILES.length)return startSplit();
  const bs=chunk(FILES,10),tot=bs.length;let stop=()=>{},r=id?S.recipes.find(x=>x.id===id):null,done=0,i=0;
  if(id&&!r)return busy(false,'这个食谱已经不存在');
  const snap=r?slim(r):null,added=[],dups=[];DUPX=[];
@@ -414,7 +464,7 @@ async function extract(id){
     if(tot>1&&!r)break}
    stop();done++}
   FILES=[];
-  if(id)back();else{cur={v:'result',a:{added,dups}};draw()}
+  if(id)back();else{F.q='';F.cat='';F.made='';cur={v:'result',a:{added,dups}};draw()}
  }catch(e){
   let m='失败：'+(tot>1?`第 ${i+1}/${tot} 批：`:'')+e.message;
   if(done>0&&r){
