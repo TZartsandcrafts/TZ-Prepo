@@ -38,7 +38,7 @@ textarea{min-height:140px}
 .hn .mig{bottom:calc(96px + env(safe-area-inset-bottom))}
 .btn:disabled{opacity:.45}
 .seg{display:flex;gap:8px;margin:10px 0}.seg button{flex:1;min-height:44px;border:2px solid var(--o);border-radius:12px;background:var(--card);color:var(--tx);font:inherit;font-weight:700}.seg button.on{background:var(--o);color:#fff}
-.cnt{display:flex;align-items:center;gap:10px;margin:8px 0}.cnt input{width:90px;text-align:center}
+.fb{display:flex;align-items:center;justify-content:center;width:100%;min-height:72px;margin:12px 0 4px;border:2px solid var(--o);border-radius:14px;background:var(--card);color:var(--tx);font-size:20px;font-weight:700;text-align:center;padding:8px 12px}.hint{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--mu);font-size:15px}.ib{width:24px;height:24px;border:1.5px solid var(--mu);border-radius:50%;background:none;color:var(--mu);font:italic 700 14px/21px Georgia,serif;padding:0;text-align:center}.info li{margin:0 0 14px;line-height:1.6}.cnt{display:flex;align-items:center;gap:10px;margin:8px 0}.cnt input{width:90px;text-align:center}
 .ing li span small{display:block;color:var(--mu);font-size:14px;font-weight:400}h3{font-size:18px;margin:1.1em 0 .2em}
 .cbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid rgba(128,128,128,.3);padding:8px 16px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 8px rgba(0,0,0,.08)}.cbar .btn{margin:6px 0 0}.cbar p{margin:0;min-height:1.4em;font-size:15px}
 .cp{padding-bottom:calc(140px + env(safe-area-inset-bottom))}.row.sel{box-shadow:inset 0 0 0 2px var(--o)}.hc .mig{bottom:calc(140px + env(safe-area-inset-bottom))}
@@ -64,7 +64,7 @@ h3 small{font-size:14px;color:var(--mu);font-weight:400}
 </style></head><body>
 <div id="app"></div><div id="dr"><div id="drc"></div></div><div id=mig class=mig onclick="this.style.display='none'"></div>
 <script>
-const P='prepo:',DB='prepo_kv',VER='0.1.25';
+const P='prepo:',DB='prepo_kv',VER='0.1.26';
 const WK=()=>localStorage.getItem(P+'workerUrl')||'';
 /* 存储层：只读写自己的 prepo_kv；以后要加 Firebase 同步，只需替换这两个函数 */
 const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
@@ -284,7 +284,12 @@ split(){
  return hdr('确认分组')+`<div class=pg><p class=m>AI 按你填的 ${P.n} 个食谱，把 ${N} 张截图（按你选择的顺序）分成了下面几组。对着缩略图核对一下：不对就改“从第几张开始”，对了点最下面的按钮开始提取。</p>${P.starts.map((s,k)=>`<h3>食谱 ${k+1}${P.titles[k]?`<small>（AI 猜：${esc(P.titles[k])}）</small>`:''}${k<P.next?' ✓':''}</h3><div class=cnt><span>从第</span>${k===0?'<b>1</b>':`<input type=number min=2 max=${N} value="${s}" onchange="setStart(${k},this.value)" ${k<P.next?'disabled':''}>`}<span>张开始，共 ${ends[k]-s+1} 张</span></div><div class=strip>${P.thumbs.slice(s-1,ends[k]).map((t,i)=>`<div class=th><img src="data:image/jpeg;base64,${t}"><span>${s+i}</span></div>`).join('')}</div>`).join('')}<button class=btn id=go onclick="runSplit()">${P.next?'继续提取（从食谱 '+(P.next+1)+' 开始）':'开始提取（'+P.n+' 个食谱）'}</button><p id=st class=m></p></div>`},
 add(id){
  const r=id?S.recipes.find(x=>x.id===id):null;
- return hdr(r?'继续添加截图':'添加食谱')+`<div class=pg>${r?`<p class=m>给「${esc(r.name)}」补充内容：选择接下来的截图（最多 50 张，每 10 张一批），AI 会把新内容合并进这个食谱，自动去重并接在正确位置。</p>`:`<p class=m>选择食谱截图（最多 50 张）。10 张以内：AI 自己判断是一个还是多个食谱；超过 10 张：请填写这些截图一共是几个食谱（默认 1 个：按同一个食谱，每 10 张一批依次提取并合并）。填 2 个以上时，截图要按食谱的顺序选（同一个食谱的放在一起），AI 会先按顺序分好组，给你核对缩略图后再逐个提取。AI 会提取名称、作者、来源、材料、步骤、注意事项和评分，自动分类并查重。</p>`}<input type=file accept="image/*" multiple onchange="FILES=[...this.files].slice(0,50);$('#fc').textContent=fcText();nrShow()"><p id=fc class=m>${fcText()}</p>${r?'':`<div id=nr class=cnt style="display:${FILES.length>10?'flex':'none'}"><span>这些截图一共是</span><input type=number min=1 max=20 value="${NREC}" oninput="NREC=Math.max(1,parseInt(this.value)||1)"><span>个食谱</span></div>`}<button class=btn id=go onclick="extract('${id||''}')">开始提取并保存</button><p class=m>截图只用来提取，用完不会保存，只保存提取出的文字。</p><p id=st class=m></p></div>`},
+ return hdr(r?'继续添加截图':'添加食谱')+`<div class=pg>${r?`<p class=m>补充到：「${esc(r.name)}」</p>`:''}<label class=fb><span id=fc>${fcText()}</span><input type=file accept="image/*" multiple style="display:none" onchange="FILES=[...this.files].slice(0,50);$('#fc').textContent=fcText();nrShow()"></label><p class=hint>≤50张/次<button class=ib onclick="go('addinfo','${id||''}')">i</button></p>${r?'':`<div id=nr class=cnt style="display:${FILES.length>10?'flex':'none'}"><span>这些截图一共是</span><input type=number min=1 max=20 value="${NREC}" oninput="NREC=Math.max(1,parseInt(this.value)||1)"><span>个食谱</span></div>`}<button class=btn id=go onclick="extract('${id||''}')">${r?'提取并合并':'提取食谱'}</button><p id=st class=m></p></div>`},
+addinfo(id){
+ const r=id?S.recipes.find(x=>x.id===id):null;
+ const L=r?[`给「${esc(r.name)}」补充内容：选择接下来的截图，一次最多 50 张。`,'每 10 张一批，AI 依次把新内容合并进这个食谱。','已有内容全部保留，重复的材料和步骤只留一份，新内容接在正确位置。','名称、作者、来源、评分已有的不动，分类不变。','截图只用来提取，用完不会保存，只保存提取出的文字。','合并后可在食谱详情页“撤销上一次续传”。']
+ :['一次最多选 50 张截图（≤50张/次）。','10 张以内：AI 自己判断这些截图是一个还是多个食谱。','超过 10 张：需要填写这些截图一共是几个食谱，默认 1 个——按同一个食谱处理，每 10 张一批依次提取并合并。','填 2 个以上：截图要按食谱的顺序选（同一个食谱的放在一起）。AI 会先按顺序分好组，给你核对缩略图后，再逐个提取。','AI 会提取：名称、作者、来源、材料、步骤、注意事项和评分（如有）。','提取后自动分类并查重；判为重复的不会添加，会在结果页列出，由你决定是否仍然添加。','截图只用来提取，用完不会保存，只保存提取出的文字。'];
+ return hdr(r?'继续添加截图说明':'添加食谱说明')+`<div class=pg><ol class=info>${L.map(t=>`<li>${t}</li>`).join('')}</ol></div>`},
 result(a){
  const n=a.added.map(id=>S.recipes.find(r=>r.id===id)).filter(Boolean),P=DUPX.filter(e=>!e.done);
  return hdr('提取结果')+`<div class=pg>${n.length?`<h2>新增 ${n.length} 个</h2>${n.map(rowOf).join('')}`:''}${P.length?`<h2>重复 ${P.length} 个</h2><p class=m>判断依据是名称和材料（含用量）的重合度，不是 AI 判断的。如果其实不是同一个食谱，点“不是重复，仍然添加”。重复的会记一次“重复收藏”，建议时优先考虑。</p>`:''}${!n.length&&!P.length?'<h2>没有新增食谱</h2>':''}${P.map(e=>{const d=S.recipes.find(r=>r.id===e.d);return d?`<p class=m>新提取的「${esc(e.x.name)}」（${(e.x.ingredients||[]).length} 种材料）和下面这条已有食谱${e.nm?'同名':'相近'}，材料重合 ${Math.round(e.j*100)}%：</p>${rowOf(d)}<button class="btn g" onclick="addDup(${DUPX.indexOf(e)})">不是重复，仍然添加</button>${e.multi?'<p class=m>这次选了超过 10 张截图，只处理了第 1 批；添加后请到详情页用“继续添加截图”补上剩下的。</p>':''}`:''}).join('')}${S.lastAI&&Date.now()-S.lastAI.at<600000&&/extract|merge/.test(S.lastAI.path)?`<p class=m>AI 用时：${esc(tline(S.lastAI))}</p>`:''}<button class=btn onclick="stack=[];cur={v:'home'};draw()">回到食谱库</button></div>`},
@@ -389,7 +394,7 @@ function addDup(k){const e=DUPX[k];if(!e||e.done)return;const d=S.recipes.find(r
  if(!S.cats.includes(x.category))S.cats.push(x.category);S.recipes.push(x);e.done=true;if(cur.a&&cur.a.added)cur.a.added.push(x.id);save();draw(scrollY)}
 const wait=m=>{const t0=Date.now(),f=()=>{const e=$('#st');if(e)e.textContent=m+'，已等待 '+Math.round((Date.now()-t0)/1000)+' 秒…'};f();const id=setInterval(f,1000);return()=>clearInterval(id)};
 const busy=(on,m)=>{$('#go').disabled=on;$('#st').textContent=m||''};
-const fcText=()=>FILES.length?`已选 ${FILES.length} 张，共 ${Math.ceil(FILES.length/10)} 批`:'还没有选择截图';
+const fcText=()=>FILES.length?`已选 ${FILES.length} 张，共 ${Math.ceil(FILES.length/10)} 批（点此重选）`:'选择截图';
 const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
 const pack=async f=>{const a=await Promise.all(f.map(x=>shrink(x)));if(a.some(x=>!x))throw new Error('有图片无法读取（格式不支持？），请换成 PNG 或 JPG');return a};
 const slim=r=>({name:r.name,author:r.author,source:r.source,rating:r.rating,ingredients:r.ingredients,steps:r.steps,notes:r.notes});
